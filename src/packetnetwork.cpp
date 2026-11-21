@@ -1191,10 +1191,11 @@ void PacketNetwork::packetToSend(Packet sendpacket)
             request.setHeader(QNetworkRequest::ContentTypeHeader, contentType);
         }
 
+        QNetworkReply *reply = nullptr;
+
         if (sendpacket.isDELETE() && bytes.isEmpty()) {
             http->deleteResource(request);
-        }
-        else {
+        } else {
             // Everything else uses sendCustomRequest
             QByteArray verb;
 
@@ -1206,11 +1207,20 @@ void PacketNetwork::packetToSend(Packet sendpacket)
 
             if (!verb.isEmpty()) {
                 QDEBUG() << "HTTP" << verb << "request";
-                http->sendCustomRequest(request, verb, bytes);
+                reply = http->sendCustomRequest(request, verb, bytes);
             } else {
-                http->get(request);
+                reply = http->get(request);
             }
         }
+
+        if(reply != nullptr) {
+            connect(reply, &QNetworkReply::sslErrors, this, [this, reply](const QList<QSslError> &errors) {
+                this->sslErrorsSlot(reply, errors);
+            });
+
+        }
+
+
 
         emit packetSent(sendpacket);
 
@@ -1255,8 +1265,12 @@ void PacketNetwork::sslErrorsSlot(QNetworkReply *reply, const QList<QSslError> &
 
     }
 
+    QSettings settings(SETTINGSFILE, QSettings::IniFormat);
+    if (settings.value("ignoreSSLCheck", true).toBool()) {
+        reply->ignoreSslErrors();
+    }
 
-    reply->ignoreSslErrors();
+
 }
 
 void PacketNetwork::httpFinished(QNetworkReply* pReply)
