@@ -1192,6 +1192,9 @@ void PacketNetwork::packetToSend(Packet sendpacket)
         }
 
         QNetworkReply *reply = nullptr;
+        http->clearConnectionCache();
+        http->clearAccessCache();
+
 
         if (sendpacket.isDELETE() && bytes.isEmpty()) {
             http->deleteResource(request);
